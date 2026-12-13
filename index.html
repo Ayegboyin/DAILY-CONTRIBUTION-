@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daily Contribution Manager</title>
+<style>
+  :root{
+    --bg:#f4f6f8; --card:#fff; --ink:#1c2733; --muted:#6b7a8a; --line:#e3e8ee;
+    --brand:#0f7b4f; --brand-d:#0a5c3b; --warn:#c0392b; --amber:#d98e04; --blue:#1f6feb;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+  header{background:var(--brand);color:#fff;padding:16px 20px}
+  header h1{margin:0;font-size:20px}
+  header p{margin:2px 0 0;font-size:13px;opacity:.85}
+  main{max-width:1000px;margin:0 auto;padding:16px}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px}
+  .stat{background:var(--card);border-radius:10px;padding:12px 14px;border:1px solid var(--line)}
+  .stat small{color:var(--muted);font-size:12px;display:block}
+  .stat b{font-size:18px}
+  .tabs{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
+  .tabs button{border:1px solid var(--line);background:#fff;padding:9px 14px;border-radius:8px;cursor:pointer;font-size:14px;color:var(--ink)}
+  .tabs button.active{background:var(--brand);color:#fff;border-color:var(--brand)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
+  h2{margin:0 0 12px;font-size:17px}
+  label{display:block;font-size:12px;color:var(--muted);margin:0 0 4px}
+  input,select{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;font-size:15px;background:#fff}
+  input:focus,select:focus{outline:2px solid var(--brand);border-color:transparent}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+  .btn{background:var(--brand);color:#fff;border:0;padding:10px 16px;border-radius:8px;font-size:14px;cursor:pointer}
+  .btn:hover{background:var(--brand-d)}
+  .btn.sec{background:#fff;color:var(--ink);border:1px solid var(--line)}
+  .btn.danger{background:var(--warn)}
+  .btn.sm{padding:6px 10px;font-size:13px}
+  .preview{background:#eef8f2;border:1px dashed var(--brand);border-radius:8px;padding:10px 12px;margin-top:12px;font-size:14px}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+  th{font-size:12px;color:var(--muted);font-weight:600}
+  .bar{height:8px;background:#e8edf2;border-radius:6px;overflow:hidden;min-width:70px}
+  .bar i{display:block;height:100%;background:var(--brand)}
+  .tag{display:inline-block;padding:2px 8px;border-radius:20px;font-size:12px}
+  .tag.ok{background:#e1f5ea;color:var(--brand-d)}
+  .tag.late{background:#fde8e6;color:var(--warn)}
+  .tag.done{background:#e3eefe;color:var(--blue)}
+  .tag.wait{background:#fff3d6;color:#8a5b00}
+  .row-actions{display:flex;gap:6px;flex-wrap:wrap}
+  .pay-in{width:110px;padding:7px}
+  .toolbar{display:flex;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+  .toolbar input{flex:1;min-width:160px}
+  .empty{color:var(--muted);text-align:center;padding:24px}
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-start;justify-content:center;padding:20px;overflow:auto;z-index:10}
+  .modal.show{display:flex}
+  .modal .box{background:#fff;border-radius:12px;max-width:640px;width:100%;padding:18px}
+  .kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:12px 0}
+  .kv div{background:var(--bg);padding:8px 10px;border-radius:8px;font-size:13px}
+  .kv b{display:block;font-size:15px}
+  .scroll{overflow-x:auto}
+  .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#1c2733;color:#fff;padding:10px 16px;border-radius:8px;font-size:14px;opacity:0;pointer-events:none;transition:.25s}
+  .toast.show{opacity:1}
+  @media print{header,.tabs,.toolbar,.btn,.pay-in{display:none!important}body{background:#fff}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Daily Contribution Manager</h1>
+  <p>Give out money, collect small payments every day, track who has paid.</p>
+</header>
+
+<main>
+  <section class="stats" id="stats"></section>
+
+  <nav class="tabs">
+    <button data-tab="today" class="active">Today's Collection</button>
+    <button data-tab="customers">All Customers</button>
+    <button data-tab="add">+ New Customer</button>
+  </nav>
+
+  <!-- TODAY -->
+  <section id="tab-today">
+    <div class="card">
+      <h2>Collect payments for <span id="todayLabel"></span></h2>
+      <div class="scroll"><table>
+        <thead><tr><th>Customer</th><th>Daily amount</th><th>Paid today</th><th>Balance</th><th>Status</th><th>Record payment</th></tr></thead>
+        <tbody id="todayBody"></tbody>
+      </table></div>
+    </div>
+  </section>
+
+  <!-- CUSTOMERS -->
+  <section id="tab-customers" hidden>
+    <div class="card">
+      <div class="toolbar">
+        <input id="search" placeholder="Search name or phone...">
+        <select id="filter" style="max-width:170px">
+          <option value="all">All</option>
+          <option value="active">Active</option>
+          <option value="late">Behind schedule</option>
+          <option value="done">Completed</option>
+        </select>
+        <button class="btn sec" id="exportBtn">Export CSV</button>
+        <button class="btn sec" onclick="window.print()">Print</button>
+      </div>
+      <div class="scroll"><table>
+        <thead><tr><th>Customer</th><th>Collected</th><th>To repay</th><th>Paid</th><th>Balance</th><th>Progress</th><th>Status</th><th></th></tr></thead>
+        <tbody id="custBody"></tbody>
+      </table></div>
+    </div>
+  </section>
+
+  <!-- ADD -->
+  <section id="tab-add" hidden>
+    <div class="card">
+      <h2>New customer / loan</h2>
+      <form id="addForm">
+        <div class="grid">
+          <div><label>Full name *</label><input id="fName" required></div>
+          <div><label>Phone number</label><input id="fPhone" type="tel"></div>
+          <div><label>Address / shop</label><input id="fAddr"></div>
+          <div><label>Amount collected (₦) *</label><input id="fAmt" type="number" min="1" step="any" required></div>
+          <div><label>Interest / service charge (%)</label><input id="fRate" type="number" min="0" step="any" value="0"></div>
+          <div><label>Number of days to pay back *</label><input id="fDays" type="number" min="1" step="1" value="30" required></div>
+          <div><label>Start date *</label><input id="fStart" type="date" required></div>
+        </div>
+        <div class="preview" id="preview">Enter amount and days to see the daily payment.</div>
+        <p style="margin:14px 0 0"><button class="btn" type="submit">Save customer</button></p>
+      </form>
+    </div>
+  </section>
+</main>
+
+<!-- DETAIL MODAL -->
+<div class="modal" id="modal"><div class="box" id="modalBox"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const KEY = "daily_contribution_v1";
+let db = [];
+try { db = JSON.parse(localStorage.getItem(KEY)) || []; } catch(e) { db = []; }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch(e) {} };
+
+const $ = id => document.getElementById(id);
+const naira = n => "₦" + (Math.round(n * 100) / 100).toLocaleString("en-NG", {maximumFractionDigits: 2});
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const iso = d => { const z = new Date(d.getTime() - d.getTimezoneOffset()*60000); return z.toISOString().slice(0,10); };
+const todayStr = () => iso(new Date());
+const dayDiff = (a, b) => Math.round((new Date(b + "T00:00:00") - new Date(a + "T00:00:00")) / 86400000);
+const fmtDate = s => new Date(s + "T00:00:00").toLocaleDateString("en-GB", {day:"numeric", month:"short", year:"numeric"});
+
+function toast(msg){ const t=$("toast"); t.textContent=msg; t.classList.add("show"); setTimeout(()=>t.classList.remove("show"),2000); }
+
+/* ---------- calculations ---------- */
+function calc(c){
+  const total = c.amount * (1 + c.rate/100);
+  const daily = total / c.days;
+  const paid = c.payments.reduce((s,p)=>s+p.amount,0);
+  const balance = Math.max(0, total - paid);
+  const elapsed = Math.min(c.days, Math.max(0, dayDiff(c.start, todayStr())));
+  const expected = elapsed * daily;
+  const arrears = Math.max(0, expected - paid);
+  const paidToday = c.payments.filter(p=>p.date===todayStr()).reduce((s,p)=>s+p.amount,0);
+  const done = balance <= 0.009;
+  const endDate = iso(new Date(new Date(c.start+"T00:00:00").getTime() + c.days*86400000));
+  const started = dayDiff(c.start, todayStr()) >= 0;
+  return {total, daily, paid, balance, elapsed, expected, arrears, paidToday, done, endDate, started,
+          pct: Math.min(100, total ? paid/total*100 : 0)};
+}
+function statusTag(c, k){
+  if (k.done) return '<span class="tag done">Completed</span>';
+  if (!k.started) return '<span class="tag wait">Not started</span>';
+  if (k.arrears > 0.009) return '<span class="tag late">Behind ' + naira(k.arrears) + '</span>';
+  return '<span class="tag ok">On track</span>';
+}
+
+/* ---------- stats ---------- */
+function renderStats(){
+  let lent=0, expected=0, collected=0, outstanding=0, today=0, active=0;
+  db.forEach(c=>{
+    const k=calc(c);
+    lent += c.amount; expected += k.total; collected += k.paid; outstanding += k.balance; today += k.paidToday;
+    if(!k.done) active++;
+  });
+  const items = [
+    ["Active customers", active],
+    ["Total given out", naira(lent)],
+    ["Total collected", naira(collected)],
+    ["Outstanding", naira(outstanding)],
+    ["Collected today", naira(today)]
+  ];
+  $("stats").innerHTML = items.map(i=>`<div class="stat"><small>${i[0]}</small><b>${i[1]}</b></div>`).join("");
+}
+
+/* ---------- today tab ---------- */
+function renderToday(){
+  $("todayLabel").textContent = fmtDate(todayStr());
+  const rows = db.map((c,i)=>({c,i,k:calc(c)})).filter(r=>!r.k.done && r.k.started);
+  $("todayBody").innerHTML = rows.length ? rows.map(({c,k})=>`
+    <tr>
+      <td><b>${esc(c.name)}</b><br><small style="color:var(--muted)">${esc(c.phone||"")}</small></td>
+      <td>${naira(k.daily)}</td>
+      <td>${naira(k.paidToday)}</td>
+      <td>${naira(k.balance)}</td>
+      <td>${statusTag(c,k)}</td>
+      <td><div class="row-actions">
+        <input class="pay-in" type="number" min="1" step="any" placeholder="${Math.round(k.daily)}" id="pay-${c.id}">
+        <button class="btn sm" onclick="payFrom('${c.id}')">Add</button>
+        <button class="btn sm sec" onclick="addPayment('${c.id}', ${k.daily.toFixed(2)})">Daily</button>
+      </div></td>
+    </tr>`).join("") : '<tr><td colspan="6" class="empty">No active customers to collect from today.</td></tr>';
+}
+function payFrom(id){
+  const v = parseFloat($("pay-"+id).value);
+  if(!(v>0)) return toast("Enter an amount");
+  addPayment(id, v);
+}
+function addPayment(id, amt, date){
+  const c = db.find(x=>x.id===id); if(!c) return;
+  const k = calc(c);
+  amt = Math.min(amt, k.balance);
+  if(amt <= 0) return toast("Already fully paid");
+  c.payments.push({date: date || todayStr(), amount: Math.round(amt*100)/100});
+  save(); renderAll();
+  if($("modal").classList.contains("show")) openDetail(id);
+  toast("Payment recorded: " + naira(amt));
+}
+
+/* ---------- customers tab ---------- */
+function renderCustomers(){
+  const q = $("search").value.trim().toLowerCase();
+  const f = $("filter").value;
+  const rows = db.map(c=>({c,k:calc(c)})).filter(({c,k})=>{
+    if(q && !(c.name.toLowerCase().includes(q) || (c.phone||"").includes(q))) return false;
+    if(f==="active") return !k.done;
+    if(f==="done") return k.done;
+    if(f==="late") return !k.done && k.arrears>0.009;
+    return true;
+  });
+  $("custBody").innerHTML = rows.length ? rows.map(({c,k})=>`
+    <tr>
+      <td><b>${esc(c.name)}</b><br><small style="color:var(--muted)">${esc(c.phone||"")}</small></td>
+      <td>${naira(c.amount)}</td>
+      <td>${naira(k.total)}</td>
+      <td>${naira(k.paid)}</td>
+      <td>${naira(k.balance)}</td>
+      <td><div class="bar"><i style="width:${k.pct}%"></i></div><small>${k.pct.toFixed(0)}%</small></td>
+      <td>${statusTag(c,k)}</td>
+      <td><button class="btn sm sec" onclick="openDetail('${c.id}')">Open</button></td>
+    </tr>`).join("") : '<tr><td colspan="8" class="empty">No customers found.</td></tr>';
+}
+
+/* ---------- detail modal ---------- */
+function openDetail(id){
+  const c = db.find(x=>x.id===id); if(!c) return;
+  const k = calc(c);
+  const pays = [...c.payments].map((p,i)=>({...p,i})).sort((a,b)=>b.date.localeCompare(a.date) || b.i-a.i);
+  $("modalBox").innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:start;gap:10px">
+      <div><h2 style="margin:0">${esc(c.name)}</h2>
+      <small style="color:var(--muted)">${esc(c.phone||"")} ${c.address? " · "+esc(c.address):""}</small></div>
+      <button class="btn sm sec" onclick="closeModal()">Close</button>
+    </div>
+    <div class="kv">
+      <div>Amount collected<b>${naira(c.amount)}</b></div>
+      <div>Charge<b>${c.rate}%</b></div>
+      <div>Total to repay<b>${naira(k.total)}</b></div>
+      <div>Daily payment<b>${naira(k.daily)}</b></div>
+      <div>Total paid<b>${naira(k.paid)}</b></div>
+      <div>Balance<b>${naira(k.balance)}</b></div>
+      <div>Start<b>${fmtDate(c.start)}</b></div>
+      <div>Due by<b>${fmtDate(k.endDate)}</b></div>
+      <div>Days elapsed<b>${k.elapsed} / ${c.days}</b></div>
+      <div>Status<b>${k.done?"Completed":k.arrears>0.009?"Behind "+naira(k.arrears):"On track"}</b></div>
+    </div>
+    <div class="bar" style="height:10px"><i style="width:${k.pct}%"></i></div>
+    ${k.done ? "" : `
+    <div class="grid" style="margin-top:14px;align-items:end">
+      <div><label>Amount (₦)</label><input type="number" id="mAmt" min="1" step="any" value="${Math.round(k.daily)}"></div>
+      <div><label>Date</label><input type="date" id="mDate" value="${todayStr()}"></div>
+      <div><button class="btn" onclick="modalPay('${c.id}')">Record payment</button></div>
+    </div>`}
+    <h2 style="margin-top:18px">Payment history</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>Date</th><th>Amount</th><th></th></tr></thead>
+      <tbody>${pays.length ? pays.map(p=>`<tr><td>${fmtDate(p.date)}</td><td>${naira(p.amount)}</td>
+        <td><button class="btn sm sec" onclick="delPayment('${c.id}',${p.i})">Remove</button></td></tr>`).join("")
+        : '<tr><td colspan="3" class="empty">No payments yet.</td></tr>'}</tbody>
+    </table></div>
+    <p style="margin-top:16px"><button class="btn danger sm" onclick="delCustomer('${c.id}')">Delete customer</button></p>`;
+  $("modal").classList.add("show");
+}
+function closeModal(){ $("modal").classList.remove("show"); }
+function modalPay(id){
+  const v = parseFloat($("mAmt").value);
+  if(!(v>0)) return toast("Enter an amount");
+  addPayment(id, v, $("mDate").value || todayStr());
+}
+function delPayment(id, i){
+  if(!confirm("Remove this payment?")) return;
+  const c = db.find(x=>x.id===id); c.payments.splice(i,1);
+  save(); renderAll(); openDetail(id);
+}
+function delCustomer(id){
+  if(!confirm("Delete this customer and all payment records? This cannot be undone.")) return;
+  db = db.filter(x=>x.id!==id); save(); closeModal(); renderAll();
+}
+$("modal").addEventListener("click", e=>{ if(e.target.id==="modal") closeModal(); });
+
+/* ---------- add form ---------- */
+function updatePreview(){
+  const a = parseFloat($("fAmt").value), r = parseFloat($("fRate").value)||0, d = parseInt($("fDays").value);
+  if(a>0 && d>0){
+    const total = a*(1+r/100);
+    $("preview").innerHTML = `Total to repay: <b>${naira(total)}</b> &nbsp;·&nbsp; Daily payment: <b>${naira(total/d)}</b> for <b>${d}</b> days`;
+  } else $("preview").textContent = "Enter amount and days to see the daily payment.";
+}
+["fAmt","fRate","fDays"].forEach(id=>$(id).addEventListener("input", updatePreview));
+$("fStart").value = todayStr();
+$("addForm").addEventListener("submit", e=>{
+  e.preventDefault();
+  db.push({
+    id: "c" + Date.now() + Math.random().toString(36).slice(2,6),
+    name: $("fName").value.trim(),
+    phone: $("fPhone").value.trim(),
+    address: $("fAddr").value.trim(),
+    amount: parseFloat($("fAmt").value),
+    rate: parseFloat($("fRate").value)||0,
+    days: parseInt($("fDays").value),
+    start: $("fStart").value,
+    payments: []
+  });
+  save(); e.target.reset(); $("fRate").value=0; $("fDays").value=30; $("fStart").value=todayStr(); updatePreview();
+  renderAll(); showTab("customers"); toast("Customer saved");
+});
+
+/* ---------- export ---------- */
+$("exportBtn").addEventListener("click", ()=>{
+  const q = s => '"' + String(s??"").replace(/"/g,'""') + '"';
+  let csv = "Name,Phone,Amount Collected,Charge %,Total To Repay,Daily,Paid,Balance,Start,Due,Payment Dates\n";
+  db.forEach(c=>{ const k=calc(c);
+    csv += [q(c.name),q(c.phone),c.amount,c.rate,k.total.toFixed(2),k.daily.toFixed(2),k.paid.toFixed(2),k.balance.toFixed(2),c.start,k.endDate,
+            q(c.payments.map(p=>p.date+":"+p.amount).join(" | "))].join(",") + "\n";
+  });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], {type:"text/csv"}));
+  a.download = "contributions-" + todayStr() + ".csv"; a.click();
+});
+
+/* ---------- tabs ---------- */
+function showTab(t){
+  document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("active", b.dataset.tab===t));
+  ["today","customers","add"].forEach(x=>$("tab-"+x).hidden = x!==t);
+}
+document.querySelectorAll(".tabs button").forEach(b=>b.addEventListener("click", ()=>showTab(b.dataset.tab)));
+$("search").addEventListener("input", renderCustomers);
+$("filter").addEventListener("change", renderCustomers);
+
+function renderAll(){ renderStats(); renderToday(); renderCustomers(); }
+renderAll(); updatePreview();
+</script>
+</body>
+</html>
